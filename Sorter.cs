@@ -23,7 +23,9 @@ public static class Sorter
 		}
 	}
 
-	private static List<ItemSlot> SortableSlots(IInventory inventory)
+	// Tilde patch: skip holds InventoryIDs to leave alone
+	private static List<ItemSlot> SortableSlots(IInventory inventory, HashSet<string> skip)
+	// Tilde patch ends
 	{
 		List<ItemSlot> list = new List<ItemSlot>();
 		for (int i = 0; i < inventory.Count; i++)
@@ -32,7 +34,9 @@ public static class Sorter
 			if (itemSlot != null && !(itemSlot is ItemSlotBackpack) && !SlotLocks.IsLocked(itemSlot))
 			{
 				InventoryBase inventory2 = itemSlot.Inventory;
-				if (inventory2 == null || (!inventory2.TakeLocked && !inventory2.PutLocked))
+				// Tilde patch
+				if (inventory2 == null || (!inventory2.TakeLocked && !inventory2.PutLocked && skip?.Contains(inventory2.InventoryID) != true))
+				// Tilde patch ends
 				{
 					list.Add(itemSlot);
 				}
@@ -43,11 +47,16 @@ public static class Sorter
 
 	public static void Sort(this IInventory inventory, IComparer<ItemStack> comparer, ICoreClientAPI api, bool merge = true)
 	{
-		List<ItemSlot> list = SortableSlots(inventory);
+		// Tilde patch: the merged window sorts only its expanded containers
+		List<ItemSlot> list = SortableSlots(inventory, (inventory is MergedInventory) ? GuiDialogMergedInventory.Collapsed(api) : null);
+		// Tilde patch ends
 		int count = list.Count;
 		int[] array = Enumerable.Range(0, count).ToArray();
 		int[] array2 = array.ToArray();
-		int[] array3 = array.Order(new Comparer(list, comparer)).ToArray();
+		// Tilde patch: the merged window routes stacks by container category, group 0 for the rest
+		int[] group = new int[count];
+		int[] array3 = (inventory is MergedInventory) ? Categories.Route(list, comparer, api, out group) : array.Order(new Comparer(list, comparer)).ToArray();
+		// Tilde patch ends
 		IClientPlayer player = api.World.Player;
 		IPlayerInventoryManager manager = player.InventoryManager;
 		for (int i = 0; i < count; i++)
@@ -84,13 +93,18 @@ public static class Sorter
 		{
 			return;
 		}
+		// Tilde patch: merge within each group only
+		foreach (int g in group.Distinct())
+		{
+		List<ItemSlot> part = list.Where((ItemSlot _, int i) => group[i] == g).ToList();
 		bool flag2 = false;
 		int num5 = 0;
 		int num6 = 1;
-		while (num5 < count - 1 && num6 < count)
+		while (num5 < part.Count - 1 && num6 < part.Count)
 		{
-			ItemSlot itemSlot3 = list[num5];
-			ItemSlot itemSlot4 = list[num6];
+			ItemSlot itemSlot3 = part[num5];
+			ItemSlot itemSlot4 = part[num6];
+		// Tilde patch ends
 			if (flag2 && itemSlot3.CanTakeFrom(itemSlot4))
 			{
 				flag2 = Move(itemSlot4, itemSlot3);
@@ -107,6 +121,9 @@ public static class Sorter
 				num6 = num5 + 1;
 			}
 		}
+		// Tilde patch: closes the group loop
+		}
+		// Tilde patch ends
 		bool Flip(ItemSlot a, ItemSlot b)
 		{
 			if (!a.TryFlipWith(b))

@@ -169,7 +169,9 @@ public class TitleBarAdditions
 			}
 			else
 			{
-				(guiElementItemSlotGridBase as GuiElementItemSlotGrid)?.DetermineAvailableSlots();
+				// Tilde patch
+				(guiElementItemSlotGridBase as GuiElementItemSlotGrid)?.DetermineAvailableSlots((guiElementItemSlotGridBase as GuiElementHighlightItemSlotGrid)?.Visible);
+				// Tilde patch ends
 				(guiElementItemSlotGridBase as GuiElementItemSlotGridExcl)?.ComposeElements(null, null);
 			}
 			(guiElementItemSlotGridBase as GuiElementHighlightItemSlotGrid)?.ComposeOutlines();

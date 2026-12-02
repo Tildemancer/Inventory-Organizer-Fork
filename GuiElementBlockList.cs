@@ -93,6 +93,28 @@ public class GuiElementBlockList : GuiElement
 
 	public event Action<int> OnBlockHover;
 
+	// Tilde patch
+	public event Action<int, EnumMouseButton> OnBlockClick;
+
+	public bool[] Collapsed;
+
+	// Category names, null for none
+	public string[] Labels;
+
+	private LoadedTexture[] labels = new LoadedTexture[0];
+
+	private int clicked = -1;
+
+	// Color key square, top left of each icon; a click on it raises OnColorClick
+	public event Action<int> OnColorClick;
+
+	public int[] Colors;
+
+	private Rectangled swatchRect;
+
+	private LoadedTexture swatch;
+	// Tilde patch ends
+
 	public GuiElementBlockList(ICoreClientAPI capi, ElementBounds bounds, MergedInventory inventory)
 		: base(capi, bounds)
 	{
@@ -100,6 +122,9 @@ public class GuiElementBlockList : GuiElement
 		close = new HoverIcon(capi, Lang.Get("inventoryorganizer:close"));
 		split = new HoverIcon(capi, Lang.Get("inventoryorganizer:detach"));
 		dragLine = new LoadedTexture(capi);
+		// Tilde patch
+		swatch = new LoadedTexture(capi);
+		// Tilde patch ends
 		highlight = new BlockHighlight(capi);
 		this.inventory = inventory;
 	}
@@ -120,6 +145,21 @@ public class GuiElementBlockList : GuiElement
 		double num5 = Bounds.OuterWidth * (1.0 - DragWidthPct) / 2.0;
 		dragRect = new Rectangled(num5 - 2.0, -0.05 * num4 - 2.0, num4 + 4.0, 0.1 * num4 + 4.0);
 		Icons.MakeTexture(ref dragLine, Icons.Draw, Icons.Divider, (int)dragRect.Width, (int)dragRect.Height, white: false);
+		// Tilde patch
+		labels = Labels.Select((string l) => (l == null) ? null : api.Gui.TextTexture.GenTextTexture(l, CairoFont.WhiteDetailText())).ToArray();
+		// Tilde patch ends
+		// Tilde patch: white, tinted per container when rendered
+		swatchRect = new Rectangled(num3, num3, num2, num2);
+		Icons.MakeTexture(ref swatch, (Context ctx) =>
+		{
+			GuiElement.RoundRectangle(ctx, 1.0, 1.0, num2 - 2, num2 - 2, 2.0);
+			ctx.SetSourceRGBA(1.0, 1.0, 1.0, 1.0);
+			ctx.FillPreserve();
+			ctx.SetSourceRGBA(0.0, 0.0, 0.0, 0.6);
+			ctx.LineWidth = 1.0;
+			ctx.Stroke();
+		}, num2, num2);
+		// Tilde patch ends
 	}
 
 	private void ForEachBlock(Action<int, double, Rectangled, double, double, bool> action, double mx = -1.0, double my = -1.0)
@@ -175,6 +215,14 @@ public class GuiElementBlockList : GuiElement
 		}
 		dragFrom = (dragTo = -1);
 		mouseDownX = (mouseDownY = -1.0);
+		// Tilde patch: after the reset, Compose replaces this element
+		if (clicked >= 0)
+		{
+			int i = clicked;
+			clicked = -1;
+			OnBlockClick?.Invoke(i, args.Button);
+		}
+		// Tilde patch ends
 	}
 
 	private void OnMouseUp(int i, double size, Rectangled rect, double mx, double my, bool inside)
@@ -200,6 +248,17 @@ public class GuiElementBlockList : GuiElement
 			{
 				inventory.Remove(i, flag3);
 			}
+			// Tilde patch
+			// mouseDownX holds only for a press on this icon that didn't start a drag
+			else if (swatchRect.PointInside(mx - rect.X, my - rect.Y) && mouseDownX >= 0.0)
+			{
+				OnColorClick?.Invoke(i);
+			}
+			else if (inside && mouseDownX >= 0.0)
+			{
+				clicked = i;
+			}
+			// Tilde patch ends
 		}
 	}
 
@@ -253,6 +312,12 @@ public class GuiElementBlockList : GuiElement
 			hoveredIndex = i;
 			num2 *= 1.25f;
 		}
+		// Tilde patch
+		if (Collapsed[i])
+		{
+			num2 *= 0.6f;
+		}
+		// Tilde patch ends
 		(double, double) tuple = boundsRect.ClosestInside(mx, my);
 		double num3 = tuple.Item1;
 		double num4 = tuple.Item2;
@@ -272,6 +337,13 @@ public class GuiElementBlockList : GuiElement
 		}
 		dummySlot.Itemstack = blocks[i].stack;
 		api.Render.RenderItemstackToGui(dummySlot, num3, num4, posZ, num2, -1, shading: true, rotate: false, showStackSize: false);
+		// Tilde patch
+		if (labels[i] is LoadedTexture label)
+		{
+			api.Render.Render2DTexturePremultipliedAlpha(label.TextureId, rect.X + GuiElement.scaled(2.0), rect.Y + rect.Height - label.Height, label.Width, label.Height, 300f);
+		}
+		api.Render.Render2DTexturePremultipliedAlpha(swatch.TextureId, rect.X + swatchRect.X, rect.Y + swatchRect.Y, swatchRect.Width, swatchRect.Height, 200f, ColorKey.Tint[Colors[i]]);
+		// Tilde patch ends
 		if (num)
 		{
 			close.Render(rect.X, rect.Y, deltaTime);
@@ -303,5 +375,12 @@ public class GuiElementBlockList : GuiElement
 		close.DisposeTextures();
 		split.DisposeTextures();
 		dragLine.Dispose();
+		// Tilde patch
+		foreach (LoadedTexture label in labels)
+		{
+			label?.Dispose();
+		}
+		swatch.Dispose();
+		// Tilde patch ends
 	}
 }

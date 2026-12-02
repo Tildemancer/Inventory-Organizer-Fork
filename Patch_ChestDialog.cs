@@ -155,10 +155,12 @@ public static class Patch_ChestDialog
 		return allowCloseInventory;
 	}
 
+	// Tilde patch: 1.23 packets come as SerializedData
 	[HarmonyPrefix]
-	[HarmonyPatch(typeof(BlockEntityOpenableContainer), "OnReceivedServerPacket")]
-	public static bool GenericContainer_OnReceivedPacket(BlockEntityOpenableContainer __instance, int packetid, byte[] data)
+	[HarmonyPatch(typeof(BlockEntityOpenableContainer), "OnReceivedServerPacket", new Type[] { typeof(int), typeof(SerializedData) })]
+	public static bool GenericContainer_OnReceivedPacket(BlockEntityOpenableContainer __instance, int packetId, SerializedData packetData)
 	{
-		return !MergedInventory.OnServerPacket(__instance, packetid, data);
+		return !MergedInventory.OnServerPacket(__instance, packetId, packetData);
 	}
+	// Tilde patch ends
 }

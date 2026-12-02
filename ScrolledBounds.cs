@@ -115,10 +115,20 @@ public class ScrolledBounds
 		return scrollbar;
 	}
 
-	public void SetupScrollbar()
+	// Tilde patch: y restores a scroll position
+	public void SetupScrollbar(float y)
 	{
-		scrollbar?.SetHeights((float)viewHeight, (float)(Inner.fixedHeight + padding));
+		if (scrollbar == null)
+		{
+			return;
+		}
+		float total = (float)(Inner.fixedHeight + padding);
+		scrollbar.SetHeights((float)viewHeight, total);
+		scrollbar.CurrentYPosition = y;
+		// Clamps y to the new range and moves Inner
+		scrollbar.SetNewTotalHeight(total);
 	}
+	// Tilde patch ends
 
 	private void OnScroll(float value)
 	{

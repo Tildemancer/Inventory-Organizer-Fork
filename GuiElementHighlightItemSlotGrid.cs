@@ -16,9 +16,18 @@ public class GuiElementHighlightItemSlotGrid : GuiElementItemSlotGrid
 
 	private int highlight = -1;
 
-	public GuiElementHighlightItemSlotGrid(ICoreClientAPI capi, IInventory inventory, Action<object> SendPacketHandler, int cols, ElementBounds bounds, int[] boundaries)
-		: base(capi, inventory, SendPacketHandler, cols, null, bounds)
+	// Tilde patch
+	// Slots of expanded containers, for Search to restore
+	public readonly int[] Visible;
+
+	// Palette index per container
+	public int[] Colors;
+
+	public GuiElementHighlightItemSlotGrid(ICoreClientAPI capi, IInventory inventory, Action<object> SendPacketHandler, int cols, ElementBounds bounds, int[] boundaries, int[] visible)
+		: base(capi, inventory, SendPacketHandler, cols, visible, bounds)
 	{
+		Visible = visible;
+		// Tilde patch ends
 		this.boundaries = boundaries;
 		textures = boundaries.Select((int _) => new LoadedTexture(capi)).ToArray();
 		Traverse traverse = Traverse.Create(this);
@@ -127,6 +136,12 @@ public class GuiElementHighlightItemSlotGrid : GuiElementItemSlotGrid
 	public override void RenderInteractiveElements(float deltaTime)
 	{
 		base.RenderInteractiveElements(deltaTime);
+		// Tilde patch: every container's outline in its color, the hovered one white over it
+		for (int i = 0; i < textures.Length; i++)
+		{
+			api.Render.Render2DTexturePremultipliedAlpha(textures[i].TextureId, Bounds.renderX - 4.0, Bounds.renderY - 4.0, Bounds.OuterWidth + 8.0, Bounds.OuterHeight + 8.0, 50f, ColorKey.Tint[Colors[i]]);
+		}
+		// Tilde patch ends
 		if (highlight >= 0 && highlight < boundaries.Length && boundaries.Length > 1)
 		{
 			api.Render.Render2DTexturePremultipliedAlpha(textures[highlight].TextureId, Bounds.renderX - 4.0, Bounds.renderY - 4.0, Bounds.OuterWidth + 8.0, Bounds.OuterHeight + 8.0);

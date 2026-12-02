@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.Common;
 using Vintagestory.GameContent;
@@ -76,16 +78,18 @@ public static class GroundBags
 		return false;
 	}
 
+	// Tilde patch: 1.23 added this SerializedData overload, the byte[] one is now empty
 	[HarmonyPrefix]
-	[HarmonyPatch(typeof(BlockEntityContainedBagWorkspace), "OnReceivedServerPacket")]
-	public static bool Workspace_OnReceivedServerPacket(BlockEntityContainedBagWorkspace __instance, int packetid, byte[] data, BlockEntityContainer ___be, int ___slotId, InventoryGeneric ___wrapperInv, GuiDialogBlockEntityInventory ___invDialog)
+	[HarmonyPatch(typeof(BlockEntityContainedBagWorkspace), "OnReceivedServerPacket", new Type[] { typeof(int), typeof(SerializedData) })]
+	public static bool Workspace_OnReceivedServerPacket(BlockEntityContainedBagWorkspace __instance, int packetId, SerializedData packetData, BlockEntityContainer ___be, int ___slotId, InventoryGeneric ___wrapperInv, GuiDialogBlockEntityInventory ___invDialog)
 	{
-		if (packetid != 5000 || ___invDialog != null || !(___be is BlockEntityGroundStorage { Api: ICoreClientAPI api } blockEntityGroundStorage) || !HasBag(blockEntityGroundStorage, ___slotId))
+		if (packetId != 5000 || ___invDialog != null || !(___be is BlockEntityGroundStorage { Api: ICoreClientAPI api } blockEntityGroundStorage) || !HasBag(blockEntityGroundStorage, ___slotId))
 		{
 			return true;
 		}
-		return !MergedInventory.OnBagServerPacket(api, blockEntityGroundStorage, ___slotId, ___wrapperInv, data);
+		return !MergedInventory.OnBagServerPacket(api, blockEntityGroundStorage, ___slotId, ___wrapperInv, packetData);
 	}
+	// Tilde patch ends
 
 	public static bool NoAccess(ICoreClientAPI api, BlockPos pos)
 	{

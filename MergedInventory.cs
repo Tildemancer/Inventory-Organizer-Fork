@@ -11,7 +11,9 @@ using Vintagestory.GameContent;
 
 public class MergedInventory : InventoryBase
 {
-	private class IncludedInventory
+	// Tilde patch: was private, for NearbyStrip's ChestStack
+	public class IncludedInventory
+	// Tilde patch ends
 	{
 		private readonly MergedInventory parent;
 
@@ -147,7 +149,9 @@ public class MergedInventory : InventoryBase
 			return new IncludedInventory(parent, source, api, start);
 		}
 
-		private static ItemStack ChestStack(BlockEntity entity)
+		// Tilde patch: was private, for NearbyStrip
+		public static ItemStack ChestStack(BlockEntity entity)
+		// Tilde patch ends
 		{
 			ItemStack itemStack = new ItemStack(entity.Block);
 			if (entity is BlockEntityGenericTypedContainer blockEntityGenericTypedContainer)
@@ -304,6 +308,12 @@ public class MergedInventory : InventoryBase
 
 	private int count;
 
+	// Tilde patch
+	public bool Live;
+
+	public readonly HashSet<BlockPos> Dismissed = new HashSet<BlockPos>();
+	// Tilde patch ends
+
 	public override ItemSlot this[int slotId]
 	{
 		get
@@ -341,6 +351,19 @@ public class MergedInventory : InventoryBase
 		current.AddFromDialog(source);
 	}
 
+	// Tilde patch
+	public static void MergeOne(BlockEntityOpenableContainer container, ICoreClientAPI api)
+	{
+		DropStaleState(api);
+		if (current == null)
+		{
+			current = new MergedInventory(api);
+		}
+		current.Dismissed.Remove(container.Pos);
+		current.Add(container);
+	}
+	// Tilde patch ends
+
 	public static void MergeRange(IEnumerable<BlockEntityOpenableContainer> containers, ICoreClientAPI api)
 	{
 		DropStaleState(api);
@@ -349,6 +372,9 @@ public class MergedInventory : InventoryBase
 			current.Close(api.World.Player);
 		}
 		current = new MergedInventory(api);
+		// Tilde patch
+		current.Live = true;
+		// Tilde patch ends
 		current.AddRange(containers);
 	}
 
@@ -385,7 +411,9 @@ public class MergedInventory : InventoryBase
 		}
 	}
 
-	public static bool OnServerPacket(BlockEntityOpenableContainer container, int id, byte[] data)
+	// Tilde patch: 1.23 packets come as SerializedData
+	public static bool OnServerPacket(BlockEntityOpenableContainer container, int id, SerializedData data)
+	// Tilde patch ends
 	{
 		DropStaleState(container.Api as ICoreClientAPI);
 		ICoreClientAPI coreClientAPI = container.Api as ICoreClientAPI;
@@ -414,7 +442,9 @@ public class MergedInventory : InventoryBase
 		return false;
 	}
 
-	public static bool OnBagServerPacket(ICoreClientAPI api, BlockEntityGroundStorage be, int slot, InventoryBase inv, byte[] data)
+	// Tilde patch: 1.23 packets come as SerializedData
+	public static bool OnBagServerPacket(ICoreClientAPI api, BlockEntityGroundStorage be, int slot, InventoryBase inv, SerializedData data)
+	// Tilde patch ends
 	{
 		DropStaleState(api);
 		bool flag = GroundBags.TakeExpected(api, be.Pos, slot);
@@ -535,6 +565,9 @@ public class MergedInventory : InventoryBase
 	public void Remove(int index, bool reopen)
 	{
 		IncludedInventory includedInventory = parts[index];
+		// Tilde patch
+		Dismiss(includedInventory);
+		// Tilde patch ends
 		parts.RemoveAt(index);
 		UpdateParts();
 		if (reopen)
@@ -549,10 +582,24 @@ public class MergedInventory : InventoryBase
 
 	private void Remove(IncludedInventory removed)
 	{
+		// Tilde patch
+		Dismiss(removed);
+		// Tilde patch ends
 		parts.Remove(removed);
 		UpdateParts();
 		removed.Detach();
 	}
+
+	// Tilde patch
+	// A removal in reach (close, detach, right-click, timeout) keeps the chest out of Live adds; leaving reach doesn't
+	private void Dismiss(IncludedInventory part)
+	{
+		if (Reach.InRange(api, part.Position, 0.25f))
+		{
+			Dismissed.Add(part.Position.Copy());
+		}
+	}
+	// Tilde patch ends
 
 	private void UpdateParts()
 	{
@@ -568,7 +615,9 @@ public class MergedInventory : InventoryBase
 		}
 	}
 
-	private bool HandleServerPacket(BlockEntityOpenableContainer container, int id, byte[] data)
+	// Tilde patch: 1.23 packets come as SerializedData
+	private bool HandleServerPacket(BlockEntityOpenableContainer container, int id, SerializedData data)
+	// Tilde patch ends
 	{
 		long inWorldEllapsedMilliseconds = api.InWorldEllapsedMilliseconds;
 		if (inWorldEllapsedMilliseconds - lastPacketTime < 10 && id == lastPacketId)
@@ -606,9 +655,11 @@ public class MergedInventory : InventoryBase
 		return flag;
 	}
 
-	private void ApplyOpenPacket(BlockEntityOpenableContainer container, byte[] data)
+	// Tilde patch: 1.23 packets come as SerializedData
+	private void ApplyOpenPacket(BlockEntityOpenableContainer container, SerializedData data)
 	{
-		if (data == null || data.Length == 0)
+		if (data.RawData.IsEmpty)
+		// Tilde patch ends
 		{
 			return;
 		}
